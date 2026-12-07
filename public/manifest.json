@@ -1,0 +1,10 @@
+{
+  "name": "Office 360",
+  "short_name": "Office 360",
+  "description": "Your free personal office workspace",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fb",
+  "theme_color": "#101827",
+  "icons": []
+}
