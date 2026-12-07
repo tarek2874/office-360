@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { FileUp, Download, Printer, RotateCw, FilePlus2, Trash2, Type, Merge, Scissors } from "lucide-react";
+import { FileUp, Download, Printer, RotateCw, FilePlus2, Type, Merge, Scissors } from "lucide-react";
 import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
 import type { OfficeFile } from "../app/page";
 export default function PdfTools({file,onChange,onDownload}:{file:OfficeFile;onChange:(p:Partial<OfficeFile>)=>void;onDownload:()=>void}){
