@@ -1,44 +1,34 @@
 # Office 360
 
-A free, local-first office suite inspired by the workflow of desktop office apps. This is an independent product and does not use WPS branding, assets, or proprietary code.
+Office 360 is an independent, browser-based office workspace. It is not affiliated with WPS or Microsoft Office. It uses open-source libraries and browser APIs; it does not reproduce proprietary WPS code.
 
-## Current build (0.2)
+## Current application
 
-- Workspace with tabs, recent files, search, rename, star and delete
-- Local-first IndexedDB file storage (works offline after the app shell is cached)
-- Writer: rich-text editing, headings, lists, tables, image URL insertion, HTML export and basic DOCX export
-- Spreadsheet: editable grid, basic SUM/AVERAGE/MIN/MAX/COUNT formulas, XLSX import/export
-- Presentations: slide list, add/remove/reorder, editable slide title/body, PPTX export
-- PDF: browser preview, merge PDFs, rotate pages, add footer stamp, optimize/re-save, print and download
-- Import TXT, Markdown, HTML, DOCX, XLSX, XLS, CSV, PPTX (preview placeholder) and PDF
-- Installable PWA shell for Windows, iPad and iPhone browsers
+- **Workspace:** local IndexedDB storage, recent/starred files, tabs, import/export and backup/restore.
+- **Cloud:** optional Supabase account sync with private document records, PDF object storage, revision checks and conflict copies. Cloud sync requires signing in on each device.
+- **Writer:** rich-text editing, headings, lists, tables, images, links, formatting, find/replace, print and basic DOCX import/export.
+- **Spreadsheets:** multiple worksheets, cell formatting, common formulas, XLSX/CSV import/export, chart previews and generated pivot summaries.
+- **Presentations:** editable slide text, themes, images, speaker notes, slide duplication/reordering and PPTX export.
+- **PDF:** browser PDF workflow with page operations, merging, extraction, rotation, stamps, form filling, signatures and print/download tools.
+- **PWA:** installable browser app for supported desktop and mobile devices; offline app shell and local document editing.
 
-## Run
+## Development
 
 ```bash
 npm install
 npm run dev
+npm run lint
+npm run build
 ```
 
-## Free hosting (Vercel alternative)
+## Hosting
 
-The repository includes a GitHub Pages workflow that builds the static app and publishes the `out` directory whenever `main` changes.
+The repository includes a GitHub Pages workflow that builds the static app into `out`. Cloudflare Pages can also host the static export. Supabase is used only for optional account/cloud features; never put a service-role key in browser code.
 
-One-time repository setting: open **Settings → Pages** and choose **GitHub Actions** under Build and deployment. GitHub Pages is available for public repositories on GitHub Free. After that, pushes to `main` publish automatically.
+## Compatibility status
 
-Cloudflare Pages is also supported. Connect this GitHub repository and set the build command to `npm run build` and output directory to `out` (Next.js Static HTML Export preset).
+Office 360 is **not yet a full WPS Office replacement**. DOCX, XLSX and PPTX support is implemented through browser-side libraries and is not lossless for every advanced feature. The current spreadsheet chart feature is an in-app preview and pivot summaries are generated as worksheet data; this does not yet provide Excel-native chart objects or the complete Excel PivotTable engine.
 
-Cloud sync and server-backed collaboration are not included in this static build. Files currently stay in the local browser's IndexedDB. Full Office-format fidelity, advanced formulas, PowerPoint animations, OCR, PDF page rearrangement and native desktop/mobile packages remain future milestones.
+Remaining major compatibility work includes advanced Word page/section layout and tracked changes; Excel-grade formula coverage, chart objects, pivot tables, filters and conditional formatting; PowerPoint master/layout fidelity, media, shapes, animations and transitions; and advanced PDF text editing, OCR, redaction and certificate-backed signatures. Native Windows and iOS packages are also separate work from the installable PWA.
 
-## Roadmap
-
-1. Improve Writer DOCX fidelity and page layout
-2. Spreadsheet formula engine, charts, multiple sheets and XLSX styling
-3. Presentation themes, images, shapes and slide notes
-4. PDF page thumbnails, page extraction/reorder, annotation and form filling
-5. Optional account/cloud sync with conflict-safe synchronization
-6. Windows installer and native iOS/iPadOS distribution
-
-## Privacy and compatibility
-
-This project is not affiliated with Kingsoft/WPS. File processing runs in the browser where possible. Avoid uploading confidential files to third-party services; the current application does not send documents to a cloud backend.
+The goal is practical file interoperability, but imported/exported files must be tested against representative Microsoft Office and WPS documents before claiming full compatibility.
