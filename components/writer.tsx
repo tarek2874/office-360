@@ -2,9 +2,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Bold, Italic, Underline, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Download, Printer, Undo, Redo, ImagePlus, Table2, FileDown, Highlighter, Link, Search } from "lucide-react";
 import type { OfficeFile } from "../app/page";
+function sanitizeHTML(source:string):string{
+ const parsed=new DOMParser().parseFromString(source,"text/html");
+ parsed.querySelectorAll("script,iframe,object,embed,form,base,meta,link").forEach(node=>node.remove());
+ parsed.querySelectorAll("*").forEach(element=>{
+  Array.from(element.attributes).forEach(attribute=>{
+   const name=attribute.name.toLowerCase(),value=attribute.value.trim().toLowerCase();
+   if(name.startsWith("on")||((name==="href"||name==="src"||name==="xlink:href")&&(value.startsWith("javascript:")||value.startsWith("vbscript:"))))element.removeAttribute(attribute.name);
+  });
+ });
+ return parsed.body.innerHTML;
+}
 export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChange:(p:Partial<OfficeFile>)=>void;onExport:()=>void}){
  const ref=useRef<HTMLDivElement>(null);const [tab,setTab]=useState("Home");const [stats,setStats]=useState({words:0,characters:0});
- useEffect(()=>{if(ref.current&&ref.current.innerHTML!==(file.content||""))ref.current.innerHTML=file.content||"";const text=(file.content||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").trim();setStats({words:text?text.split(/\s+/).filter(Boolean).length:0,characters:text.length});},[file.id,file.content]);
+ useEffect(()=>{if(ref.current&&ref.current.innerHTML!==(file.content||""))ref.current.innerHTML=sanitizeHTML(file.content||"");const text=(file.content||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").trim();setStats({words:text?text.split(/\s+/).filter(Boolean).length:0,characters:text.length});},[file.id,file.content]);
  const cmd=(c:string,v?:string)=>{ref.current?.focus();document.execCommand(c,false,v);if(ref.current)onChange({content:ref.current.innerHTML});};
  const insertTable=()=>{const rows=Number(prompt("Number of rows","3")||3),cols=Number(prompt("Number of columns","3")||3);if(rows<1||cols<1||rows>20||cols>12)return;let html="<table><tbody>";for(let r=0;r<rows;r++){html+="<tr>";for(let c=0;c<cols;c++)html+="<td>&nbsp;</td>";html+="</tr>";}html+="</tbody></table><p></p>";cmd("insertHTML",html);};
  const insertImage=()=>{const url=prompt("Paste an image URL");if(url)cmd("insertImage",url);};
