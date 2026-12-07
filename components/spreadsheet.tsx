@@ -50,7 +50,8 @@ function calc(expr:string,cells:Record<string,string>,key:string):string{
  const result=evaluateFormula(expr,cells,[key]);return display(result);
 }
 export default function Spreadsheet({file,onChange,onExport}:{file:OfficeFile;onChange:(p:Partial<OfficeFile>)=>void;onExport:()=>void}){
- const [selected,setSelected]=useState("A1");const cells=file.cells||{};const cellStyles=file.cellStyles||{};const activeStyle=cellStyles[selected]||{};\n const style=(patch:Partial<{bold:boolean;italic:boolean;align:"left"|"center"|"right";color:string;background:string}>)=>onChange({cellStyles:{...cellStyles,[selected]:{...activeStyle,...patch}}});
+ const [selected,setSelected]=useState("A1");const cells=file.cells||{};const cellStyles=file.cellStyles||{};const activeStyle=cellStyles[selected]||{};
+ const style=(patch:Partial<{bold:boolean;italic:boolean;align:"left"|"center"|"right";color:string;background:string}>)=>onChange({cellStyles:{...cellStyles,[selected]:{...activeStyle,...patch}}});
  const set=(key:string,value:string)=>{onChange({cells:{...cells,[key]:value}});};
  const shown=(key:string)=>calc(cells[key]||"",cells,key);
  const selectedValue=cells[selected]||"";
