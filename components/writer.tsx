@@ -23,7 +23,7 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
    const htmlEl=el as HTMLElement;
    const tag=htmlEl.tagName.toLowerCase();
    const heading=tag==="h1"?HeadingLevel.HEADING_1:tag==="h2"?HeadingLevel.HEADING_2:tag==="h3"?HeadingLevel.HEADING_3:undefined;
-   const alignment=htmlEl.style.textAlign==="center"?AlignmentType.CENTER:el.style.textAlign==="right"?AlignmentType.RIGHT:el.style.textAlign==="justify"?AlignmentType.JUSTIFIED:AlignmentType.LEFT;
+   const alignment=htmlEl.style.textAlign==="center"?AlignmentType.CENTER:htmlEl.style.textAlign==="right"?AlignmentType.RIGHT:htmlEl.style.textAlign==="justify"?AlignmentType.JUSTIFIED:AlignmentType.LEFT;
    children.push(new Paragraph({children:runs(el),heading,alignment,bullet:tag==="li"?{level:0}:undefined,spacing:{after:160}}));
   });
   if(!children.length)children.push(new Paragraph({text:""}));
