@@ -23,13 +23,14 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
  const insertLink=()=>{const url=prompt("Enter a web address");if(url)cmd("createLink",url);};
  const findReplace=()=>{const find=prompt("Find text");if(!find)return;const replacement=prompt("Replace with","");if(replacement===null)return;const root=ref.current;if(!root)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes:Text[]=[];while(walker.nextNode())nodes.push(walker.currentNode as Text);let count=0;nodes.forEach(node=>{if(node.textContent?.includes(find)){node.textContent=node.textContent.split(find).join(replacement);count++;}});onChange({content:root.innerHTML});alert("Updated "+count+" text block(s).");};
  const saveDocx=async()=>{
-  const {Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType,Table,TableRow,TableCell,WidthType}=await import("docx");
+  const {Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType,Table,TableRow,TableCell,WidthType,ImageRun}=await import("docx");
   const root=new DOMParser().parseFromString(ref.current?.innerHTML||"","text/html").body;
-  const runs=(node:Node,style:{bold?:boolean;italic?:boolean;underline?:{type:"single"}}={}):InstanceType<typeof TextRun>[]=>{
+  const runs=(node:Node,style:{bold?:boolean;italic?:boolean;underline?:{type:"single"}}={}):any[]=>{
    if(node.nodeType===Node.TEXT_NODE)return node.textContent?[new TextRun({text:node.textContent,...style})]:[];
    if(!(node instanceof HTMLElement))return [];
    const next={bold:style.bold||node.tagName==="B"||node.tagName==="STRONG",italic:style.italic||node.tagName==="I"||node.tagName==="EM",underline:style.underline||(node.tagName==="U"?{type:"single"}:undefined)};
    if(node.tagName==="BR")return [new TextRun({text:"\n"})];
+   if(node.tagName==="IMG"){const src=(node as HTMLImageElement).src;if(!src.startsWith("data:image/"))return [];const encoded=src.split(",")[1]||"";const data=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));const width=Math.min(520,Math.max(80,Number((node as HTMLImageElement).getAttribute("width"))||320));const height=Math.min(520,Math.max(60,Number((node as HTMLImageElement).getAttribute("height"))||200));return [new ImageRun({data,transformation:{width,height}})];}
    return Array.from(node.childNodes).flatMap(child=>runs(child,next));
   };
   const children:(InstanceType<typeof Paragraph>|InstanceType<typeof Table>)[]=[];
