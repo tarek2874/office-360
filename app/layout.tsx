@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "A free, personal office workspace for documents, spreadsheets, presentations and PDFs.",
   applicationName: "Office 360",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Office 360" },
-  manifest: "/manifest.json",
+  manifest: process.env.GITHUB_PAGES === "true" ? "/office-360/manifest.json" : "/manifest.json",
 };
 export const viewport: Viewport = { themeColor: "#101827", width: "device-width", initialScale: 1, maximumScale: 1 };
 
