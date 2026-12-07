@@ -101,7 +101,7 @@ export default function CloudSync({ files, onFilesChange }: {
     if (!rows.length) return;
     const { error } = await supabase.from("office_documents").upsert(rows, { onConflict: "user_id,id" });
     if (error) setMessage("Sync paused: " + error.message);
-    else setMessage("All supported files are synced.");
+    else { for (const file of items) lastRemote.current[file.id] = file.updatedAt; setMessage("All supported files are synced."); }
   }
 
   useEffect(() => {
@@ -109,11 +109,12 @@ export default function CloudSync({ files, onFilesChange }: {
     const timer = window.setTimeout(() => {
       const changed = files.filter(file => file.kind !== "pdf" && file.updatedAt > (lastRemote.current[file.id] || 0));
       if (changed.length) {
-        for (const file of changed) lastRemote.current[file.id] = file.updatedAt;
         void upload(changed, session.user.id);
       }
     }, 900);
-    return () => window.clearTimeout(timer);
+    const onOnline = () => { const pending = filesRef.current.filter(file => file.kind !== "pdf" && file.updatedAt > (lastRemote.current[file.id] || 0)); if (pending.length) void upload(pending, session.user.id); };
+    window.addEventListener("online", onOnline);
+    return () => { window.clearTimeout(timer); window.removeEventListener("online", onOnline); };
   }, [files, session?.user.id]);
 
   async function authenticate(mode: "login" | "signup") {
