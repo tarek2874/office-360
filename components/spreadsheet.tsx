@@ -26,7 +26,7 @@ function evaluateFormula(source:string,cells:Record<string,string>,stack:string[
  const numeric=(v:Value)=>{if(typeof v==="number")return v;if(v==="")return 0;const n=Number(v);if(!Number.isFinite(n))throw Error("#VALUE!");return n;};
  const resolve=(key:string):Value=>{const k=key.toUpperCase();if(stack.includes(k))throw Error("#CYCLE!");const raw=cells[k]??"";if(!raw.startsWith("="))return raw===""?0:(Number.isFinite(Number(raw))?Number(raw):raw);return evaluateFormula(raw,cells,[...stack,k]);};
  const range=(a:string,b:string):Value[]=>{const ma=a.match(cellPattern),mb=b.match(cellPattern);if(!ma||!mb)throw Error("#REF!");const c1=colIndex(ma[1].toUpperCase()),c2=colIndex(mb[1].toUpperCase()),r1=Number(ma[2]),r2=Number(mb[2]);if(Math.abs(c2-c1)>200||Math.abs(r2-r1)>1000)throw Error("#RANGE!");const values:Value[]=[];for(let r=Math.min(r1,r2);r<=Math.max(r1,r2);r++)for(let c=Math.min(c1,c2);c<=Math.max(c1,c2);c++)values.push(resolve(col(c)+r));return values;};
- const primary=():Value=>{
+ let expression:()=>Value;\n const primary=():Value=>{
   const t=take();
   if(t.type==="number")return Number(t.value);
   if(t.type==="ref"){if(peek().value===":"){take();const end=take();if(end.type!=="ref")throw Error("#REF!");return range(t.value,end.value) as unknown as Value;}return resolve(t.value);}
@@ -41,7 +41,7 @@ function evaluateFormula(source:string,cells:Record<string,string>,stack:string[
  const unary=():Value=>{if(peek().value==="+"){take();return numeric(unary());}if(peek().value==="-"){take();return -numeric(unary());}return primary();};
  const power=():Value=>{let v=unary();if(peek().value==="^"){take();v=Math.pow(numeric(v),numeric(power()));}return v;};
  const term=():Value=>{let v=power();while(peek().value==="*"||peek().value==="/"){const op=take().value;const n=numeric(power());v=op==="*"?numeric(v)*n:(n===0?"#DIV/0!":numeric(v)/n);}return v;};
- const expression=():Value=>{let v=term();while(peek().value==="+"||peek().value==="-"){const op=take().value,n=term();v=op==="+"?numeric(v)+numeric(n):numeric(v)-numeric(n);}return v;};
+ expression=():Value=>{let v=term();while(peek().value==="+"||peek().value==="-"){const op=take().value,n=term();v=op==="+"?numeric(v)+numeric(n):numeric(v)-numeric(n);}return v;};
  try{const result=expression();if(peek().type!=="eof")return "#PARSE!";return typeof result==="number"&&Number.isFinite(result)?result:String(result);}catch(e){return e instanceof Error?e.message:"#ERROR!";}
 }
 function display(value:Value):string{return typeof value==="number"?String(Number(value.toFixed(10))):value;}
