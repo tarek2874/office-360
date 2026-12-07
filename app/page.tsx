@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { FileText, Sheet, Presentation, File as FileIcon, Plus, Search, Settings, Cloud, Download, Upload, Trash2, Pencil, MoreHorizontal, Menu, ChevronDown, Clock3, Star, LayoutGrid, Check, ArrowLeft, FilePlus2, FileUp, FileDown, PanelLeftClose, FolderOpen, Sparkles, X, HardDrive, ShieldCheck } from "lucide-react";
+import { FileText, Sheet, Presentation, File as FileIcon, Plus, Search, Settings, Cloud, Download, Upload, Trash2, Pencil, MoreHorizontal, Menu, ChevronDown, Clock3, Star, LayoutGrid, Check, ArrowLeft, FilePlus2, PanelLeftClose, X, HardDrive, ShieldCheck } from "lucide-react";
 import Writer from "../components/writer";
 import Spreadsheet from "../components/spreadsheet";
 import Slides from "../components/slides";
