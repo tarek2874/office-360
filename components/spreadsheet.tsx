@@ -10,7 +10,7 @@ type Value=number|string;
 type Token={type:"number"|"ref"|"name"|"op"|"eof";value:string};
 
 function tokenize(source:string):Token[]{
- const tokens:Token[]=[];const re=/\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:([eE][+-]?\d+))?|([A-Za-z]+\d+)|([A-Za-z_][A-Za-z_0-9]*)|(.))/gy;
+ const tokens:Token[]=[];const re=/\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:([eE][+-]?\d+))?|([A-Za-z]+\d+)|([A-Za-z_][A-Za-z_0-9]*)|(>=|<=|<>|.))/gy;
  let pos=0;
  while(pos<source.length){re.lastIndex=pos;const m=re.exec(source);if(!m)throw Error("Invalid formula");pos=re.lastIndex;
   if(m[1])tokens.push({type:"number",value:m[1]+(m[2]||"")});
@@ -35,13 +35,13 @@ function evaluateFormula(source:string,cells:Record<string,string>,stack:string[
       if(colon>=0){const first=tokens.slice(start,colon);const second=tokens.slice(colon+1).find(x=>x.type==="ref");if(first.length!==1||first[0].type!=="ref"||!second)throw Error("#REF!");at=colon+1;take();args.push(range(first[0].value,take().value) as unknown as Value);}
       else args.push(expression());
       if(peek().value!==",")break;take();
-    }}if(take().value!==")")throw Error("#PARSE!");const flat=args.flatMap(v=>Array.isArray(v)?v:[v]);const nums=flat.filter(v=>typeof v==="number"||v!=="").map(numeric);switch(t.value){case"SUM":return nums.reduce((a,b)=>a+b,0);case"AVERAGE":return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:0;case"MIN":return nums.length?Math.min(...nums):0;case"MAX":return nums.length?Math.max(...nums):0;case"COUNT":return nums.length;case"COUNTA":return flat.filter(v=>v!==""&&v!==0).length;case"ABS":return Math.abs(numeric(flat[0]??0));case"ROUND":return Number(numeric(flat[0]??0).toFixed(Math.max(-10,Math.min(10,numeric(flat[1]??0)))));case"IF":return flat[0]? (numeric(flat[0])!==0?flat[1]??0:flat[2]??0):0;default:throw Error("#NAME?");}}
+    }}if(take().value!==")")throw Error("#PARSE!");const flat=args.flatMap(v=>Array.isArray(v)?v:[v]);const nums=flat.filter(v=>typeof v==="number"||v!=="").map(numeric);switch(t.value){case"SUM":return nums.reduce((a,b)=>a+b,0);case"PRODUCT":return nums.reduce((a,b)=>a*b,1);case"SQRT":return Math.sqrt(numeric(flat[0]??0));case"POWER":return Math.pow(numeric(flat[0]??0),numeric(flat[1]??0));case"MOD":return numeric(flat[1]??0)===0?"#DIV/0!":numeric(flat[0]??0)%numeric(flat[1]??0);case"AND":return flat.every(v=>numeric(v)!==0)?1:0;case"OR":return flat.some(v=>numeric(v)!==0)?1:0;case"NOT":return numeric(flat[0]??0)===0?1:0;case"AVERAGE":return nums.length?nums.reduce((a,b)=>a+b,0)/nums.length:0;case"MIN":return nums.length?Math.min(...nums):0;case"MAX":return nums.length?Math.max(...nums):0;case"COUNT":return nums.length;case"COUNTA":return flat.filter(v=>v!==""&&v!==0).length;case"ABS":return Math.abs(numeric(flat[0]??0));case"ROUND":return Number(numeric(flat[0]??0).toFixed(Math.max(-10,Math.min(10,numeric(flat[1]??0)))));case"IF":return flat[0]? (numeric(flat[0])!==0?flat[1]??0:flat[2]??0):0;default:throw Error("#NAME?");}}
   throw Error("#PARSE!");
  };
  const unary=():Value=>{if(peek().value==="+"){take();return numeric(unary());}if(peek().value==="-"){take();return -numeric(unary());}return primary();};
  const power=():Value=>{let v=unary();if(peek().value==="^"){take();v=Math.pow(numeric(v),numeric(power()));}return v;};
  const term=():Value=>{let v=power();while(peek().value==="*"||peek().value==="/"){const op=take().value;const n=numeric(power());v=op==="*"?numeric(v)*n:(n===0?"#DIV/0!":numeric(v)/n);}return v;};
- const expression=():Value=>{let v=term();while(peek().value==="+"||peek().value==="-"){const op=take().value,n=term();v=op==="+"?numeric(v)+numeric(n):numeric(v)-numeric(n);}return v;};
+ const expression=():Value=>{let v=term();while(peek().value==="+"||peek().value==="-"||peek().value==="&"){const op=take().value,n=term();v=op==="+"?numeric(v)+numeric(n):op==="-"?numeric(v)-numeric(n):String(v)+String(n);}while([">","<",">=","<=","=","<>"].includes(peek().value)){const op=take().value,n=term();const a=typeof v==="number"?v:String(v),b=typeof n==="number"?n:String(n);v=(op===">"?a>b:op==="<"?a<b:op===">="?a>=b:op==="<="?a<=b:op==="="?a===b:a!==b)?1:0;}return v;};
  try{const result=expression();if(peek().type!=="eof")return "#PARSE!";return typeof result==="number"&&Number.isFinite(result)?result:String(result);}catch(e){return e instanceof Error?e.message:"#ERROR!";}
 }
 function display(value:Value):string{return typeof value==="number"?String(Number(value.toFixed(10))):value;}
