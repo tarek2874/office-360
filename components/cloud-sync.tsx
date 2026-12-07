@@ -13,8 +13,9 @@ const supabase = createClient(
 type CloudRow = { id: string; document: OfficeFile; updated_at: string; revision: number; pdf_path: string | null };
 const pdfPath = (userId: string, fileId: string) => userId + "/" + fileId + ".pdf";
 const withoutPdf = (file: OfficeFile): OfficeFile => {
-  const { pdf: _pdf, ...document } = file;
-  return document as OfficeFile;
+  const document = { ...file };
+  delete document.pdf;
+  return document;
 };
 
 export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted }: {
@@ -38,9 +39,7 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
   const lastRemote = useRef<Record<string, number>>({});
   const revisions = useRef<Record<string, number>>({});
   const syncing = useRef(new Set<string>());
-  filesRef.current = files;
-  onFilesChangeRef.current = onFilesChange;
-  onDeletedRef.current = onDeleted;
+  useEffect(() => { filesRef.current = files; onFilesChangeRef.current = onFilesChange; onDeletedRef.current = onDeleted; }, [files, onFilesChange, onDeleted]);
 
   const applyRemote = useCallback(async (row: CloudRow, userId: string, detectConflict = true) => {
     let incoming = row.document;
