@@ -8,13 +8,33 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
  const cmd=(c:string,v?:string)=>{ref.current?.focus();document.execCommand(c,false,v);if(ref.current)onChange({content:ref.current.innerHTML});};
  const insertTable=()=>{const rows=Number(prompt("Number of rows","3")||3),cols=Number(prompt("Number of columns","3")||3);if(rows<1||cols<1||rows>20||cols>12)return;let html="<table><tbody>";for(let r=0;r<rows;r++){html+="<tr>";for(let c=0;c<cols;c++)html+="<td>&nbsp;</td>";html+="</tr>";}html+="</tbody></table><p></p>";cmd("insertHTML",html);};
  const insertImage=()=>{const url=prompt("Paste an image URL");if(url)cmd("insertImage",url);};
- const saveDocx=async()=>{const {Document,Packer,Paragraph,HeadingLevel}=await import("docx");const plain=(ref.current?.innerText||"").split("\n");const doc=new Document({sections:[{children:plain.map((line,i)=>new Paragraph({text:line,heading:i===0?HeadingLevel.TITLE:undefined}))}]});const blob=await Packer.toBlob(doc);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=file.title+".docx";a.click();URL.revokeObjectURL(url);};
+ const saveDocx=async()=>{
+  const {Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType}=await import("docx");
+  const root=new DOMParser().parseFromString(ref.current?.innerHTML||"","text/html").body;
+  const runs=(node:Node,style:{bold?:boolean;italic?:boolean;underline?:boolean}={}):InstanceType<typeof TextRun>[]=>{
+   if(node.nodeType===Node.TEXT_NODE)return node.textContent?[new TextRun({text:node.textContent,...style})]:[];
+   if(!(node instanceof HTMLElement))return [];
+   const next={bold:style.bold||node.tagName==="B"||node.tagName==="STRONG",italic:style.italic||node.tagName==="I"||node.tagName==="EM",underline:style.underline||node.tagName==="U"};
+   if(node.tagName==="BR")return [new TextRun({text:"",breakLine:true})];
+   return Array.from(node.childNodes).flatMap(child=>runs(child,next));
+  };
+  const children:InstanceType<typeof Paragraph>[]=[];
+  Array.from(root.children).forEach((el)=>{
+   const tag=el.tagName.toLowerCase();
+   const heading=tag==="h1"?HeadingLevel.HEADING_1:tag==="h2"?HeadingLevel.HEADING_2:tag==="h3"?HeadingLevel.HEADING_3:undefined;
+   const alignment=el.style.textAlign==="center"?AlignmentType.CENTER:el.style.textAlign==="right"?AlignmentType.RIGHT:el.style.textAlign==="justify"?AlignmentType.JUSTIFIED:AlignmentType.LEFT;
+   children.push(new Paragraph({children:runs(el),heading,alignment,bullet:tag==="li"?{indent:360}:undefined,spacing:{after:160}}));
+  });
+  if(!children.length)children.push(new Paragraph({text:""}));
+  const doc=new Document({sections:[{properties:{page:{margin:{top:1000,right:1100,bottom:1000,left:1100}}},children}]});
+  const blob=await Packer.toBlob(doc);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=file.title+".docx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ };
  const tabs=["Home","Insert","Layout","Review","View"];
  return <div className="editor-view"><div className="editor-header"><span className="app-file-icon writer"><b>W</b></span><input className="doc-title-input" value={file.title} onChange={e=>onChange({title:e.target.value})}/><span className="editor-save">Saved locally</span><button className="outline-button small" onClick={saveDocx}><FileDown size={15}/> DOCX</button><button className="outline-button small" onClick={onExport}><Download size={15}/> HTML</button></div>
  <div className="ribbon-tabs">{tabs.map(t=><button key={t} className={tab===t?"ribbon-tab active":"ribbon-tab"} onClick={()=>setTab(t)}>{t}</button>)}</div>
  <div className="ribbon">
  {tab==="Home"&&<><div className="ribbon-group"><button onClick={()=>cmd("undo")} title="Undo"><Undo/></button><button onClick={()=>cmd("redo")} title="Redo"><Redo/></button></div><div className="ribbon-divider"/><select aria-label="Font family" onChange={e=>cmd("fontName",e.target.value)}><option>Arial</option><option>Calibri</option><option>Georgia</option><option>Times New Roman</option><option>Verdana</option></select><select aria-label="Font size" onChange={e=>cmd("fontSize",e.target.value)}><option value="3">11</option><option value="2">10</option><option value="4">14</option><option value="5">18</option><option value="6">24</option><option value="7">36</option></select><div className="ribbon-divider"/><div className="ribbon-group"><button onClick={()=>cmd("bold")}><Bold/></button><button onClick={()=>cmd("italic")}><Italic/></button><button onClick={()=>cmd("underline")}><Underline/></button><button onClick={()=>cmd("insertUnorderedList")}><List/></button><button onClick={()=>cmd("insertOrderedList")}><ListOrdered/></button></div><div className="ribbon-divider"/><div className="ribbon-group"><button onClick={()=>cmd("justifyLeft")}><AlignLeft/></button><button onClick={()=>cmd("justifyCenter")}><AlignCenter/></button><button onClick={()=>cmd("justifyRight")}><AlignRight/></button></div><select aria-label="Paragraph style" onChange={e=>cmd("formatBlock",e.target.value)}><option value="p">Normal</option><option value="h1">Title</option><option value="h2">Heading 1</option><option value="h3">Heading 2</option><option value="blockquote">Quote</option></select></>}
- {tab==="Insert"&&<><button onClick={insertTable}><Table2/> Table</button><button onClick={insertImage}><ImagePlus/> Image URL</button><button onClick={()=>cmd("insertHorizontalRule")}>Horizontal line</button></>}
+ {tab==="Insert"&&<><button onClick={insertTable}><Table2/> Table</button><button onClick={insertImage}><ImagePlus/> Image URL</button><button onClick={()=>cmd("insertHorizontalRule")}>Horizontal line</button><label className="ribbon-button">Text color <input aria-label="Text color" type="color" defaultValue="#26344a" onChange={e=>cmd("foreColor",e.target.value)}/></label><button onClick={()=>cmd("removeFormat")}>Clear formatting</button></>}
  {tab==="Layout"&&<><button onClick={()=>cmd("formatBlock","p")}>Normal page</button><button onClick={()=>window.print()}><Printer/> Print layout</button></>}
  {tab==="Review"&&<><button onClick={()=>cmd("insertText"," [Comment] ")}>Insert comment marker</button><span className="ribbon-hint">Review tools are being expanded.</span></>}
  {tab==="View"&&<><button onClick={()=>window.print()}><Printer/> Print / PDF</button><span className="ribbon-hint">Page view · 100%</span></>}
