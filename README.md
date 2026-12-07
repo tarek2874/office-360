@@ -20,14 +20,13 @@ npm install
 npm run dev
 ```
 
-## Cloudflare Pages (Vercel alternative)
+## Free hosting (Vercel alternative)
 
-This repository is configured for Next.js static export. In Cloudflare Pages, connect this GitHub repository and use:
+The repository includes a GitHub Pages workflow that builds the static app and publishes the `out` directory whenever `main` changes.
 
-- Production branch: `main`
-- Framework preset: `Next.js (Static HTML Export)`
-- Build command: `npm run build`
-- Build output directory: `out`
+One-time repository setting: open **Settings → Pages** and choose **GitHub Actions** under Build and deployment. GitHub Pages is available for public repositories on GitHub Free. After that, pushes to `main` publish automatically.
+
+Cloudflare Pages is also supported. Connect this GitHub repository and set the build command to `npm run build` and output directory to `out` (Next.js Static HTML Export preset).
 
 Cloud sync and server-backed collaboration are not included in this static build. Files currently stay in the local browser's IndexedDB. Full Office-format fidelity, advanced formulas, PowerPoint animations, OCR, PDF page rearrangement and native desktop/mobile packages remain future milestones.
 
