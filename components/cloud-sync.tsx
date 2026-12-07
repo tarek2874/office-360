@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import type { OfficeFile } from "../app/page";
-import { Cloud, LogIn, LogOut, RefreshCw, X } from "lucide-react";
+import { Cloud, LogIn, LogOut, RefreshCw, X, AlertTriangle } from "lucide-react";
 
 const supabase = createClient(
   "https://sovplenmmqoucovnhwmp.supabase.co",
   "sb_publishable_Nr0_PP1b5Gh-_sOSEZUXX42dl"
 );
 
-type CloudRow = { id: string; document: OfficeFile; updated_at: string };
+type CloudRow = { id: string; document: OfficeFile; updated_at: string; revision: number; pdf_path: string | null };
+const pdfPath = (userId: string, fileId: string) => userId + "/" + fileId + ".pdf";
+const withoutPdf = (file: OfficeFile): OfficeFile => {
+  const { pdf: _pdf, ...document } = file;
+  return document as OfficeFile;
+};
 
 export default function CloudSync({ files, onFilesChange }: {
   files: OfficeFile[];
@@ -23,99 +28,170 @@ export default function CloudSync({ files, onFilesChange }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Sign in to sync your documents across devices.");
   const [connected, setConnected] = useState(false);
+  const [conflicts, setConflicts] = useState(0);
   const ready = useRef(false);
   const filesRef = useRef(files);
+  const onFilesChangeRef = useRef(onFilesChange);
   const lastRemote = useRef<Record<string, number>>({});
+  const revisions = useRef<Record<string, number>>({});
+  const syncing = useRef(new Set<string>());
   filesRef.current = files;
+  onFilesChangeRef.current = onFilesChange;
+
+  const applyRemote = useCallback(async (row: CloudRow, userId: string, detectConflict = true) => {
+    let incoming = row.document;
+    if (row.pdf_path) {
+      const { data, error } = await supabase.storage.from("office-pdfs").download(row.pdf_path);
+      if (error) throw error;
+      incoming = { ...incoming, pdf: data };
+    }
+    const local = filesRef.current.find(file => file.id === row.id);
+    const remoteTime = Number(incoming.updatedAt || Date.parse(row.updated_at) || 0);
+    const previousRemote = lastRemote.current[row.id] || 0;
+    if (detectConflict && local && local.updatedAt > previousRemote && local.updatedAt !== remoteTime) {
+      const copy = { ...local, id: local.id + "-conflict-" + Date.now(), title: local.title + " (conflict copy)", updatedAt: Date.now() };
+      onFilesChangeRef.current(previous => [...previous.filter(file => file.id !== copy.id), copy]);
+      setConflicts(value => value + 1);
+      setMessage("Both devices changed this file. Your version was saved as a conflict copy.");
+    }
+    lastRemote.current[row.id] = remoteTime;
+    revisions.current[row.id] = Number(row.revision || 1);
+    onFilesChangeRef.current(previous => {
+      const current = previous.find(file => file.id === row.id);
+      if (current && current.updatedAt > remoteTime && !detectConflict) return previous;
+      return [...previous.filter(file => file.id !== row.id), incoming];
+    });
+  }, []);
+
+  const upload = useCallback(async (items: OfficeFile[], userId: string) => {
+    for (const file of items) {
+      if (syncing.current.has(file.id)) continue;
+      syncing.current.add(file.id);
+      try {
+        let path: string | null = null;
+        if (file.kind === "pdf" && file.pdf) {
+          path = pdfPath(userId, file.id);
+          const { error: storageError } = await supabase.storage.from("office-pdfs")
+            .upload(path, file.pdf, { contentType: "application/pdf", upsert: true });
+          if (storageError) throw storageError;
+        } else if (file.kind === "pdf") {
+          setMessage("This PDF has no local file data to upload.");
+          continue;
+        }
+
+        const row = {
+          user_id: userId,
+          id: file.id,
+          title: file.title,
+          kind: file.kind,
+          document: withoutPdf(file),
+          updated_at: new Date(file.updatedAt).toISOString(),
+          pdf_path: path,
+        };
+        const expected = revisions.current[file.id] || 0;
+        if (expected === 0) {
+          const { data, error } = await supabase.from("office_documents").insert({ ...row, revision: 1 }).select("revision").maybeSingle();
+          if (error) {
+            if (error.code !== "23505") throw error;
+            const { data: latest, error: readError } = await supabase.from("office_documents").select("revision").eq("user_id", userId).eq("id", file.id).maybeSingle();
+            if (readError) throw readError;
+            revisions.current[file.id] = Number(latest?.revision || 0);
+            const copy = { ...file, id: file.id + "-conflict-" + Date.now(), title: file.title + " (conflict copy)", updatedAt: Date.now() };
+            onFilesChangeRef.current(previous => [...previous.filter(item => item.id !== copy.id), copy]);
+            setConflicts(value => value + 1);
+            setMessage("A simultaneous edit was detected. Your copy was preserved separately.");
+            continue;
+          }
+          revisions.current[file.id] = Number(data?.revision || 1);
+        } else {
+          const { data, error } = await supabase.from("office_documents").update({ ...row, revision: expected + 1 })
+            .eq("user_id", userId).eq("id", file.id).eq("revision", expected).select("revision").maybeSingle();
+          if (error) throw error;
+          if (!data) {
+            const { data: latest, error: readError } = await supabase.from("office_documents").select("id,document,updated_at,revision,pdf_path").eq("user_id", userId).eq("id", file.id).maybeSingle();
+            if (readError) throw readError;
+            const copy = { ...file, id: file.id + "-conflict-" + Date.now(), title: file.title + " (conflict copy)", updatedAt: Date.now() };
+            onFilesChangeRef.current(previous => [...previous.filter(item => item.id !== copy.id), copy]);
+            setConflicts(value => value + 1);
+            if (latest) await applyRemote(latest as CloudRow, userId, false);
+            setMessage("Concurrent edits detected. Both versions have been preserved.");
+            continue;
+          }
+          revisions.current[file.id] = Number(data.revision);
+        }
+        lastRemote.current[file.id] = file.updatedAt;
+      } catch (error) {
+        setMessage("Sync paused: " + (error instanceof Error ? error.message : "network error"));
+      } finally {
+        syncing.current.delete(file.id);
+      }
+    }
+    if (navigator.onLine) setMessage("Cloud sync is up to date.");
+  }, [applyRemote]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
-      if (!next) { ready.current = false; setConnected(false); }
+      if (!next) { ready.current = false; setConnected(false); lastRemote.current = {}; revisions.current = {}; }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (!session?.user) return;
+    const userId = session?.user.id;
+    if (!userId) return;
     let cancelled = false;
     ready.current = false;
     setConnected(false);
     setMessage("Loading your cloud documents…");
     (async () => {
       const { data, error } = await supabase.from("office_documents")
-        .select("id,document,updated_at").eq("user_id", session.user.id);
+        .select("id,document,updated_at,revision,pdf_path").eq("user_id", userId);
       if (error) { if (!cancelled) setMessage("Cloud load failed: " + error.message); return; }
       const remote = (data || []) as CloudRow[];
-      const local = filesRef.current.filter(file => file.kind !== "pdf");
-      const merged = new Map<string, OfficeFile>();
-      for (const file of local) merged.set(file.id, file);
+      const remoteIds = new Set(remote.map(row => row.id));
       for (const row of remote) {
-        const cloudFile = row.document;
-        const localFile = merged.get(row.id);
-        const cloudTime = Number(cloudFile.updatedAt || Date.parse(row.updated_at) || 0);
-        lastRemote.current[row.id] = cloudTime;
-        if (!localFile || cloudTime > localFile.updatedAt) merged.set(row.id, cloudFile);
+        if (cancelled) return;
+        try { await applyRemote(row, userId, true); }
+        catch (e) { setMessage("Could not download a cloud file: " + (e instanceof Error ? e.message : "unknown error")); }
       }
       if (cancelled) return;
-      onFilesChange(previous => {
-        const next = new Map(previous.map(file => [file.id, file]));
-        for (const [id, file] of merged) next.set(id, file);
-        return [...next.values()];
-      });
+      const unsynced = filesRef.current.filter(file => !remoteIds.has(file.id));
       ready.current = true;
       setConnected(true);
-      setMessage("Cloud sync is active on this device.");
-      const toUpload = [...merged.values()].filter(file => file.kind !== "pdf" && file.updatedAt > (lastRemote.current[file.id] || 0));
-      if (toUpload.length) await upload(toUpload, session.user.id);
+      setMessage("Cloud sync is active. PDFs are included.");
+      if (unsynced.length) await upload(unsynced, userId);
     })();
-    const channel = supabase.channel("office-documents-" + session.user.id)
-      .on("postgres_changes", { event: "*", schema: "public", table: "office_documents", filter: "user_id=eq." + session.user.id }, payload => {
+    const channel = supabase.channel("office-documents-" + userId)
+      .on("postgres_changes", { event: "*", schema: "public", table: "office_documents", filter: "user_id=eq." + userId }, async payload => {
         if (payload.eventType === "DELETE") {
           const old = payload.old as { id?: string };
-          if (old.id) onFilesChange(previous => previous.filter(file => file.id !== old.id));
+          if (old.id) onFilesChangeRef.current(previous => previous.filter(file => file.id !== old.id));
           return;
         }
         const row = payload.new as CloudRow;
-        if (!row?.document?.id) return;
-        const incoming = row.document;
-        const stamp = Number(incoming.updatedAt || Date.parse(row.updated_at) || 0);
-        if (stamp <= (lastRemote.current[row.id] || 0)) return;
-        lastRemote.current[row.id] = stamp;
-        onFilesChange(previous => {
-          const current = previous.find(file => file.id === incoming.id);
-          if (current && current.updatedAt >= incoming.updatedAt) return previous;
-          return [...previous.filter(file => file.id !== incoming.id), incoming];
-        });
-        setMessage("Updated from another device.");
+        if (!row?.document?.id || Number(row.revision) <= (revisions.current[row.id] || 0)) return;
+        try { await applyRemote(row, userId, true); setMessage("A document was updated from another device."); }
+        catch (e) { setMessage("Live update failed: " + (e instanceof Error ? e.message : "unknown error")); }
       }).subscribe();
     return () => { cancelled = true; ready.current = false; supabase.removeChannel(channel); };
-  }, [session?.user.id]);
-
-  async function upload(items: OfficeFile[], userId: string) {
-    const rows = items.filter(file => file.kind !== "pdf").map(file => ({
-      user_id: userId, id: file.id, title: file.title, kind: file.kind,
-      document: file, updated_at: new Date(file.updatedAt).toISOString()
-    }));
-    if (!rows.length) return;
-    const { error } = await supabase.from("office_documents").upsert(rows, { onConflict: "user_id,id" });
-    if (error) setMessage("Sync paused: " + error.message);
-    else { for (const file of items) lastRemote.current[file.id] = file.updatedAt; setMessage("All supported files are synced."); }
-  }
+  }, [session?.user.id, applyRemote, upload]);
 
   useEffect(() => {
-    if (!session?.user || !ready.current) return;
+    const userId = session?.user.id;
+    if (!userId || !ready.current) return;
     const timer = window.setTimeout(() => {
-      const changed = files.filter(file => file.kind !== "pdf" && file.updatedAt > (lastRemote.current[file.id] || 0));
-      if (changed.length) {
-        void upload(changed, session.user.id);
-      }
+      const changed = files.filter(file => file.updatedAt > (lastRemote.current[file.id] || 0));
+      if (changed.length) void upload(changed, userId);
     }, 900);
-    const onOnline = () => { const pending = filesRef.current.filter(file => file.kind !== "pdf" && file.updatedAt > (lastRemote.current[file.id] || 0)); if (pending.length) void upload(pending, session.user.id); };
+    const onOnline = () => {
+      const pending = filesRef.current.filter(file => file.updatedAt > (lastRemote.current[file.id] || 0));
+      if (pending.length) void upload(pending, userId);
+    };
     window.addEventListener("online", onOnline);
     return () => { window.clearTimeout(timer); window.removeEventListener("online", onOnline); };
-  }, [files, session?.user.id]);
+  }, [files, session?.user.id, upload]);
 
   async function authenticate(mode: "login" | "signup") {
     setBusy(true); setMessage("Connecting…");
@@ -140,11 +216,12 @@ export default function CloudSync({ files, onFilesChange }: {
       {session ? <>
         <div style={{fontSize:13,marginBottom:8}}>Signed in as <b>{session.user.email}</b></div>
         <div style={{fontSize:13,padding:"10px 12px",borderRadius:9,background:"#16a34a12",marginBottom:12}}>{message}</div>
-        <button className="outline-button small" disabled={busy} onClick={async()=>{setBusy(true);await upload(filesRef.current.filter(f=>f.kind!=="pdf"),session.user.id);setBusy(false);}}><RefreshCw size={14}/> Sync now</button>
+        {conflicts > 0 && <div style={{fontSize:12,display:"flex",gap:7,alignItems:"center",marginBottom:10,color:"#a16207"}}><AlertTriangle size={14}/> {conflicts} conflict copy/copies preserved. Review files with “(conflict copy)” in the name.</div>}
+        <button className="outline-button small" disabled={busy} onClick={async()=>{setBusy(true);await upload(filesRef.current,session.user.id);setBusy(false);}}><RefreshCw size={14}/> Sync now</button>
         <button className="outline-button small" style={{marginLeft:8}} onClick={()=>supabase.auth.signOut()}><LogOut size={14}/> Sign out</button>
-        <p style={{fontSize:11,lineHeight:1.5,opacity:.7,marginTop:12}}>Writer, spreadsheets and presentations sync automatically. PDF files remain on this device for now.</p>
+        <p style={{fontSize:11,lineHeight:1.5,opacity:.7,marginTop:12}}>Documents, spreadsheets, presentations and PDFs sync privately across your signed-in devices. Concurrent edits are preserved as conflict copies.</p>
       </> : <>
-        <p style={{fontSize:13,opacity:.75,marginTop:0}}>Sign in with the same account on each device. Your supported files will sync automatically and update in real time.</p>
+        <p style={{fontSize:13,opacity:.75,marginTop:0}}>Sign in with the same account on each device. Your files sync automatically and update in real time.</p>
         <input aria-label="Email" type="email" autoComplete="email" placeholder="Email address" value={email} onChange={e=>setEmail(e.target.value)} style={{width:"100%",boxSizing:"border-box",padding:11,border:"1px solid var(--border,#dce2ea)",borderRadius:8,marginBottom:8,background:"transparent",color:"inherit"}}/>
         <input aria-label="Password" type="password" autoComplete="current-password" placeholder="Password (at least 6 characters)" value={password} onChange={e=>setPassword(e.target.value)} style={{width:"100%",boxSizing:"border-box",padding:11,border:"1px solid var(--border,#dce2ea)",borderRadius:8,marginBottom:10,background:"transparent",color:"inherit"}}/>
         <div style={{display:"flex",gap:8}}>
