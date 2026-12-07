@@ -1,0 +1,44 @@
+services:
+  onlyoffice:
+    image: onlyoffice/documentserver:latest
+    container_name: office360-onlyoffice
+    restart: unless-stopped
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${JWT_SECRET:?Set a long random JWT_SECRET in .env}
+      JWT_HEADER: Authorization
+      ALLOW_PRIVATE_IP_ADDRESS: "true"
+    volumes:
+      - onlyoffice_data:/var/www/onlyoffice/Data
+      - onlyoffice_logs:/var/log/onlyoffice
+      - onlyoffice_lib:/var/lib/onlyoffice
+    networks: [office360]
+    expose: ["80"]
+
+  caddy:
+    image: caddy:2
+    container_name: office360-proxy
+    restart: unless-stopped
+    environment:
+      DOCS_DOMAIN: ${DOCS_DOMAIN:?Set DOCS_DOMAIN to a DNS name pointing to this server}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL for TLS certificate notices}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [onlyoffice]
+    networks: [office360]
+
+networks:
+  office360:
+
+volumes:
+  onlyoffice_data:
+  onlyoffice_logs:
+  onlyoffice_lib:
+  caddy_data:
+  caddy_config:
