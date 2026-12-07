@@ -9,7 +9,7 @@ import PdfTools from "../components/pdf-tools";
 
 export type OfficeFile = {
   id: string; title: string; kind: "writer" | "spreadsheet" | "presentation" | "pdf";
-  updatedAt: number; starred?: boolean; content?: string; cells?: Record<string,string>;
+  updatedAt: number; starred?: boolean; content?: string; cells?: Record<string,string>; cellStyles?: Record<string,{bold?:boolean;italic?:boolean;align?:"left"|"center"|"right";color?:string;background?:string}>;
   slides?: {title:string;body:string}[]; theme?: string; pdf?: Blob;
 };
 const DB_NAME = "office360-local";
