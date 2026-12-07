@@ -23,11 +23,11 @@ function openDB(): Promise<IDBDatabase> {
 }
 async function readFiles(): Promise<OfficeFile[]> {
   const db=await openDB();
-  return new Promise((resolve,reject)=>{const req=db.transaction(STORE,"readonly").objectStore(STORE).getAll();req.onsuccess=()=>resolve(req.result as OfficeFile[]);req.onerror=()=>reject(req.error);});
+  return new Promise((resolve,reject)=>{const req=db.transaction(STORE,"readonly").objectStore(STORE).getAll();req.onsuccess=()=>{const result=req.result as OfficeFile[];db.close();resolve(result);};req.onerror=()=>{const error=req.error;db.close();reject(error);};});
 }
 async function writeFiles(files: OfficeFile[]) {
   const db=await openDB();
-  return new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");const store=tx.objectStore(STORE);store.clear();files.forEach(f=>store.put(f));tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);});
+  return new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,"readwrite");const store=tx.objectStore(STORE);store.clear();files.forEach(f=>store.put(f));tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{const error=tx.error;db.close();reject(error);};tx.onabort=()=>{const error=tx.error||new Error("Local storage transaction was aborted");db.close();reject(error);};});
 }
 const now=()=>Date.now();
 const id=()=>Math.random().toString(36).slice(2,11);
@@ -40,7 +40,7 @@ const sample: OfficeFile[]=[
 export default function Home(){
  const [files,setFiles]=useState<OfficeFile[]>([]),[ready,setReady]=useState(false),[activeId,setActiveId]=useState<string|null>(null),[tabs,setTabs]=useState<string[]>([]),[query,setQuery]=useState(""),[section,setSection]=useState("Home"),[sidebar,setSidebar]=useState(true),[menu,setMenu]=useState<string|null>(null),[save,setSave]=useState("Saved on this device"),[showNew,setShowNew]=useState(false);
  const active=files.find(f=>f.id===activeId)||null;
- useEffect(()=>{readFiles().then(found=>{setFiles(found.length?found:sample);if(!found.length)writeFiles(sample);}).catch(()=>setFiles(sample)).finally(()=>setReady(true));if("serviceWorker" in navigator)navigator.serviceWorker.register((process.env.NEXT_PUBLIC_BASE_PATH||"")+"/sw.js").catch(()=>{});},[]);
+ useEffect(()=>{if(navigator.storage?.persist)navigator.storage.persist().catch(()=>false);readFiles().then(found=>{setFiles(found.length?found:sample);if(!found.length)writeFiles(sample);}).catch(()=>setFiles(sample)).finally(()=>setReady(true));if("serviceWorker" in navigator)navigator.serviceWorker.register((process.env.NEXT_PUBLIC_BASE_PATH||"")+"/sw.js").catch(()=>{});},[]);
  useEffect(()=>{if(!ready)return;setSave("Saving…");const t=setTimeout(()=>writeFiles(files).then(()=>setSave("Saved on this device")).catch(()=>setSave("Save failed")),300);return()=>clearTimeout(t);},[files,ready]);
  const visible=useMemo(()=>files.filter(f=>(section!=="Starred"||f.starred)&&(section!=="Recent"||now()-f.updatedAt<30*24*60*60*1000)&&f.title.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,section==="Recent"?20:files.length),[files,query,section]);
  const create=(kind:OfficeFile["kind"])=>{const titles={writer:"Untitled document",spreadsheet:"Untitled spreadsheet",presentation:"Untitled presentation",pdf:"Untitled PDF"};const f:OfficeFile={id:id(),title:titles[kind],kind,updatedAt:now(),content:kind==="writer"?"<h1>Untitled document</h1><p>Start writing…</p>":undefined,cells:kind==="spreadsheet"?{}:undefined,slides:kind==="presentation"?[{title:"Your presentation",body:"Add your ideas here"}]:undefined};setFiles(p=>[f,...p]);open(f.id);setShowNew(false);};
