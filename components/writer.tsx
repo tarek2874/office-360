@@ -30,7 +30,7 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
    if(!(node instanceof HTMLElement))return [];
    const next={bold:style.bold||node.tagName==="B"||node.tagName==="STRONG",italic:style.italic||node.tagName==="I"||node.tagName==="EM",underline:style.underline||(node.tagName==="U"?{type:"single"}:undefined)};
    if(node.tagName==="BR")return [new TextRun({text:"\n"})];
-   if(node.tagName==="IMG"){const src=(node as HTMLImageElement).src;if(!src.startsWith("data:image/"))return [];const encoded=src.split(",")[1]||"";const data=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));const width=Math.min(520,Math.max(80,Number((node as HTMLImageElement).getAttribute("width"))||320));const height=Math.min(520,Math.max(60,Number((node as HTMLImageElement).getAttribute("height"))||200));return [new ImageRun({data,transformation:{width,height}})];}
+   if(node.tagName==="IMG"){const src=(node as HTMLImageElement).src;if(!src.startsWith("data:image/"))return [];const encoded=src.split(",")[1]||"";const data=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));const width=Math.min(520,Math.max(80,Number((node as HTMLImageElement).getAttribute("width"))||320));const height=Math.min(520,Math.max(60,Number((node as HTMLImageElement).getAttribute("height"))||200));return [new ImageRun({data,type:src.startsWith("data:image/jpeg")?"jpg":"png",transformation:{width,height}})];}
    return Array.from(node.childNodes).flatMap(child=>runs(child,next));
   };
   const children:(InstanceType<typeof Paragraph>|InstanceType<typeof Table>)[]=[];
