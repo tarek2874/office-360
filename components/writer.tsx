@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Bold, Italic, Underline, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Download, Printer, Undo, Redo, ImagePlus, Table2, FileDown, Highlighter, Link, Search, Scissors } from "lucide-react";
 import type { OfficeFile } from "../app/page";
 export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChange:(p:Partial<OfficeFile>)=>void;onExport:()=>void}){
- const ref=useRef<HTMLDivElement>(null);const [tab,setTab]=useState("Home");
- useEffect(()=>{if(ref.current&&ref.current.innerHTML!==(file.content||""))ref.current.innerHTML=file.content||"";},[file.id]);
+ const ref=useRef<HTMLDivElement>(null);const [tab,setTab]=useState("Home");const [stats,setStats]=useState({words:0,characters:0});
+ useEffect(()=>{if(ref.current&&ref.current.innerHTML!==(file.content||""))ref.current.innerHTML=file.content||"";const text=(file.content||"").replace(/<[^>]*>/g," ").replace(/&nbsp;/g," ").trim();setStats({words:text?text.split(/\\s+/).filter(Boolean).length:0,characters:text.length});},[file.id]);
  const cmd=(c:string,v?:string)=>{ref.current?.focus();document.execCommand(c,false,v);if(ref.current)onChange({content:ref.current.innerHTML});};
  const insertTable=()=>{const rows=Number(prompt("Number of rows","3")||3),cols=Number(prompt("Number of columns","3")||3);if(rows<1||cols<1||rows>20||cols>12)return;let html="<table><tbody>";for(let r=0;r<rows;r++){html+="<tr>";for(let c=0;c<cols;c++)html+="<td>&nbsp;</td>";html+="</tr>";}html+="</tbody></table><p></p>";cmd("insertHTML",html);};
  const insertImage=()=>{const url=prompt("Paste an image URL");if(url)cmd("insertImage",url);};
@@ -43,5 +43,5 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
  {tab==="Review"&&<><button onClick={findReplace}><Search/> Find & replace</button><button onClick={()=>cmd("strikeThrough")}>Strikethrough</button><button onClick={()=>cmd("superscript")}>Superscript</button><button onClick={()=>cmd("subscript")}>Subscript</button><label className="ribbon-button"><Highlighter/> Highlight <input aria-label="Highlight color" type="color" defaultValue="#fff29a" onChange={e=>cmd("hiliteColor",e.target.value)}/></label></> }
  {tab==="View"&&<><button onClick={()=>window.print()}><Printer/> Print / PDF</button><span className="ribbon-hint">Page view · 100%</span></>}
  </div>
- <div className="paper-wrap"><article className="paper writer-paper" ref={ref} contentEditable suppressContentEditableWarning spellCheck onInput={e=>onChange({content:e.currentTarget.innerHTML})}/><div className="writer-status">{(ref.current?.innerText||"").trim().split(/\\s+/).filter(Boolean).length} words · {(ref.current?.innerText||"").length} characters · Autosaved locally</div></div></div>;
+ <div className="paper-wrap"><article className="paper writer-paper" ref={ref} contentEditable suppressContentEditableWarning spellCheck onInput={e=>{const text=e.currentTarget.innerText;setStats({words:text.trim()?text.trim().split(/\\s+/).filter(Boolean).length:0,characters:text.length});onChange({content:e.currentTarget.innerHTML});}}/><div className="writer-status">{stats.words} words · {stats.characters} characters · Autosaved locally</div></div></div>;
 }
