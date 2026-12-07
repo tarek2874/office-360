@@ -7,16 +7,17 @@ const col=(n:number)=>{let s="";while(n>=0){s=String.fromCharCode(n%26+65)+s;n=M
 const colIndex=(s:string)=>s.split("").reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)-1;
 const cellPattern=/^([A-Z]+)([1-9]\d*)$/i;
 type Value=number|string;
-type Token={type:"number"|"ref"|"name"|"op"|"eof";value:string};
+type Token={type:"number"|"string"|"ref"|"name"|"op"|"eof";value:string};
 
 function tokenize(source:string):Token[]{
- const tokens:Token[]=[];const re=/\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:([eE][+-]?\d+))?|([A-Za-z]+\d+)|([A-Za-z_][A-Za-z_0-9]*)|(>=|<=|<>|.))/gy;
+ const tokens:Token[]=[];const re=/\s*(?:"((?:[^"]|"")*)"|(\d+(?:\.\d*)?|\.\d+)(?:([eE][+-]?\d+))?|([A-Za-z]+\d+)|([A-Za-z_][A-Za-z_0-9]*)|(>=|<=|<>|.))/gy;
  let pos=0;
  while(pos<source.length){re.lastIndex=pos;const m=re.exec(source);if(!m)throw Error("Invalid formula");pos=re.lastIndex;
-  if(m[1])tokens.push({type:"number",value:m[1]+(m[2]||"")});
-  else if(m[3])tokens.push({type:"ref",value:m[3].toUpperCase()});
-  else if(m[4])tokens.push({type:"name",value:m[4].toUpperCase()});
-  else if(m[5])tokens.push({type:"op",value:m[5]});
+  if(m[1]!==undefined)tokens.push({type:"string",value:m[1].replace(/""/g,'"')});
+  else if(m[2])tokens.push({type:"number",value:m[2]+(m[3]||"")});
+  else if(m[4])tokens.push({type:"ref",value:m[4].toUpperCase()});
+  else if(m[5])tokens.push({type:"name",value:m[5].toUpperCase()});
+  else if(m[6])tokens.push({type:"op",value:m[6]});
  }
  tokens.push({type:"eof",value:""});return tokens;
 }
@@ -29,6 +30,7 @@ function evaluateFormula(source:string,cells:Record<string,string>,stack:string[
  const primary=():Value=>{
   const t=take();
   if(t.type==="number")return Number(t.value);
+  if(t.type==="string")return t.value;
   if(t.type==="ref"){if(peek().value===":"){take();const end=take();if(end.type!=="ref")throw Error("#REF!");return range(t.value,end.value) as unknown as Value;}return resolve(t.value);}
   if(t.value==="("){const v=expression();if(take().value!==")")throw Error("#PARSE!");return v;}
   if(t.type==="name"){if(take().value!=="(")throw Error("#NAME?");const args:(Value|Value[])[]=[];if(peek().value!==")"){while(true){const start=at;let depth=0,colon=-1;for(let i=at;i<tokens.length;i++){const v=tokens[i].value;if(v==="(")depth++;if(v===")"){if(depth===0)break;depth--;}if(v===":"&&depth===0){colon=i;break;}if(v===","&&depth===0)break;}
