@@ -9,7 +9,7 @@ Office 360 is designed to work without an Office 360 server. Editing, autosave a
 ## Current application
 
 - **Workspace:** local IndexedDB storage, recent/starred files, tabs, import/export and backup/restore.
-- **Cloud:** existing optional Supabase account/cloud features are separate from the planned Drive and OneDrive file-provider integrations.
+- **Cloud files:** open and save through the operating system file picker; users can choose Google Drive or OneDrive locations exposed by their device. Direct in-app OAuth browsing and background sync are not implemented yet.
 - **Writer:** rich-text editing, headings, lists, tables, images, links, formatting, find/replace, print and basic DOCX import/export.
 - **Spreadsheets:** multiple worksheets, cell formatting, common formulas, XLSX/CSV import/export, chart previews and generated pivot summaries.
 - **Presentations:** editable slide text, themes, images, speaker notes, slide duplication/reordering and PPTX export.
