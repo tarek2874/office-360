@@ -104,7 +104,6 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
             const { data: latest, error: readError } = await supabase.from("office_documents").select("revision").eq("user_id", userId).eq("id", file.id).maybeSingle();
             if (readError) throw readError;
             revisions.current[file.id] = Number(latest?.revision || 0);
-            if (path) await supabase.storage.from("office-pdfs").remove([path]);
             const copy = { ...file, id: file.id + "-conflict-" + Date.now(), title: file.title + " (conflict copy)", updatedAt: Date.now() };
             onFilesChangeRef.current(previous => [...previous.filter(item => item.id !== copy.id), copy]);
             setConflicts(value => value + 1);
@@ -119,6 +118,7 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
           if (!data) {
             const { data: latest, error: readError } = await supabase.from("office_documents").select("id,document,updated_at,revision,pdf_path").eq("user_id", userId).eq("id", file.id).maybeSingle();
             if (readError) throw readError;
+            if (path) await supabase.storage.from("office-pdfs").remove([path]);
             const copy = { ...file, id: file.id + "-conflict-" + Date.now(), title: file.title + " (conflict copy)", updatedAt: Date.now() };
             onFilesChangeRef.current(previous => [...previous.filter(item => item.id !== copy.id), copy]);
             setConflicts(value => value + 1);
