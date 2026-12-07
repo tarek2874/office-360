@@ -34,11 +34,13 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
   const ready = useRef(false);
   const filesRef = useRef(files);
   const onFilesChangeRef = useRef(onFilesChange);
+  const onDeletedRef = useRef(onDeleted);
   const lastRemote = useRef<Record<string, number>>({});
   const revisions = useRef<Record<string, number>>({});
   const syncing = useRef(new Set<string>());
   filesRef.current = files;
   onFilesChangeRef.current = onFilesChange;
+  onDeletedRef.current = onDeleted;
 
   const applyRemote = useCallback(async (row: CloudRow, userId: string, detectConflict = true) => {
     let incoming = row.document;
@@ -204,12 +206,12 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
         const path = pdfPath(userId, id);
         await supabase.storage.from("office-pdfs").remove([path]);
         const { error } = await supabase.from("office_documents").delete().eq("user_id", userId).eq("id", id);
-        if (!cancelled && !error) onDeleted(id);
+        if (!cancelled && !error) onDeletedRef.current(id);
         else if (error) setMessage("Delete sync will retry: " + error.message);
       }
     })();
     return () => { cancelled = true; };
-  }, [deletedIds, session?.user.id, onDeleted]);
+  }, [deletedIds, session?.user.id]);
 
   async function authenticate(mode: "login" | "signup") {
     setBusy(true); setMessage("Connecting…");
