@@ -23,7 +23,7 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
  const insertLink=()=>{const url=prompt("Enter a web address");if(url)cmd("createLink",url);};
  const findReplace=()=>{const find=prompt("Find text");if(!find)return;const replacement=prompt("Replace with","");if(replacement===null)return;const root=ref.current;if(!root)return;const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const nodes:Text[]=[];while(walker.nextNode())nodes.push(walker.currentNode as Text);let count=0;nodes.forEach(node=>{if(node.textContent?.includes(find)){node.textContent=node.textContent.split(find).join(replacement);count++;}});onChange({content:root.innerHTML});alert("Updated "+count+" text block(s).");};
  const saveDocx=async()=>{
-  const {Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType}=await import("docx");
+  const {Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType,Table,TableRow,TableCell,WidthType}=await import("docx");
   const root=new DOMParser().parseFromString(ref.current?.innerHTML||"","text/html").body;
   const runs=(node:Node,style:{bold?:boolean;italic?:boolean;underline?:{type:"single"}}={}):InstanceType<typeof TextRun>[]=>{
    if(node.nodeType===Node.TEXT_NODE)return node.textContent?[new TextRun({text:node.textContent,...style})]:[];
@@ -32,13 +32,18 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
    if(node.tagName==="BR")return [new TextRun({text:"\n"})];
    return Array.from(node.childNodes).flatMap(child=>runs(child,next));
   };
-  const children:InstanceType<typeof Paragraph>[]=[];
+  const children:(InstanceType<typeof Paragraph>|InstanceType<typeof Table>)[]=[];
   Array.from(root.children).forEach((el)=>{
    const htmlEl=el as HTMLElement;
    const tag=htmlEl.tagName.toLowerCase();
    const heading=tag==="h1"?HeadingLevel.HEADING_1:tag==="h2"?HeadingLevel.HEADING_2:tag==="h3"?HeadingLevel.HEADING_3:undefined;
    const alignment=htmlEl.style.textAlign==="center"?AlignmentType.CENTER:htmlEl.style.textAlign==="right"?AlignmentType.RIGHT:htmlEl.style.textAlign==="justify"?AlignmentType.JUSTIFIED:AlignmentType.LEFT;
-   children.push(new Paragraph({children:runs(el),heading,alignment,bullet:tag==="li"?{level:0}:undefined,spacing:{after:160}}));
+   if(tag==="table"){
+    const tableRows=Array.from(htmlEl.querySelectorAll("tr")).map(row=>new TableRow({children:Array.from(row.children).filter(cell=>cell.tagName==="TD"||cell.tagName==="TH").map(cell=>new TableCell({children:[new Paragraph({children:Array.from(cell.childNodes).flatMap(child=>runs(child)),spacing:{after:60}})],width:{size:100/Math.max(1,row.children.length),type:WidthType.PERCENTAGE},verticalAlign:"center"}))}));
+    if(tableRows.length)children.push(new Table({rows:tableRows,width:{size:100,type:WidthType.PERCENTAGE},columnWidths:undefined}));
+   }else{
+    children.push(new Paragraph({children:runs(el),heading,alignment,bullet:tag==="li"?{level:0}:undefined,spacing:{after:160}}));
+   }
   });
   if(!children.length)children.push(new Paragraph({text:""}));
   const doc=new Document({sections:[{properties:{page:{margin:{top:1000,right:1100,bottom:1000,left:1100}}},children}]});
