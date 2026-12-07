@@ -32,3 +32,7 @@ Office 360 is **not yet a full WPS Office replacement**. DOCX, XLSX and PPTX sup
 Remaining major compatibility work includes advanced Word page/section layout and tracked changes; Excel-grade formula coverage, chart objects, pivot tables, filters and conditional formatting; PowerPoint master/layout fidelity, media, shapes, animations and transitions; and advanced PDF text editing, OCR, redaction and certificate-backed signatures. Native Windows and iOS packages are also separate work from the installable PWA.
 
 The goal is practical file interoperability, but imported/exported files must be tested against representative Microsoft Office and WPS documents before claiming full compatibility.
+
+## High-fidelity office engine deployment
+
+A self-hosted ONLYOFFICE Docs Community Edition Docker/Caddy deployment bundle is provided in [`ops/onlyoffice`](ops/onlyoffice), with setup and security notes in [`ONLYOFFICE_DEPLOYMENT.md`](ONLYOFFICE_DEPLOYMENT.md). This provisions the document server only; a secure server-side broker and callback integration are still required before the GitHub Pages app can open and save files through it. Do not enter a public JWT secret in the frontend.
