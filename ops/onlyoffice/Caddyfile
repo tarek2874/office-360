@@ -1,4 +1,0 @@
-{$DOCS_DOMAIN} {
-  encode zstd gzip
-  reverse_proxy onlyoffice:80
-}
