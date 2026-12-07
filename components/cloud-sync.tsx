@@ -11,7 +11,7 @@ const supabase = createClient(
 );
 
 type CloudRow = { id: string; document: OfficeFile; updated_at: string; revision: number; pdf_path: string | null };
-const pdfPath = (userId: string, fileId: string) => userId + "/" + fileId + ".pdf";
+const pdfPath = (userId: string, fileId: string) => userId + "/" + fileId + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".pdf";
 const withoutPdf = (file: OfficeFile): OfficeFile => {
   const document = { ...file };
   delete document.pdf;
@@ -72,10 +72,14 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
       syncing.current.add(file.id);
       try {
         let path: string | null = null;
+        let previousPdfPath: string | null = null;
         if (file.kind === "pdf" && file.pdf) {
+          const { data: previous, error: previousError } = await supabase.from("office_documents").select("pdf_path").eq("user_id", userId).eq("id", file.id).maybeSingle();
+          if (previousError) throw previousError;
+          previousPdfPath = previous?.pdf_path || null;
           path = pdfPath(userId, file.id);
           const { error: storageError } = await supabase.storage.from("office-pdfs")
-            .upload(path, file.pdf, { contentType: "application/pdf", upsert: true });
+            .upload(path, file.pdf, { contentType: "application/pdf", upsert: false });
           if (storageError) throw storageError;
         } else if (file.kind === "pdf") {
           setMessage("This PDF has no local file data to upload.");
@@ -96,9 +100,11 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
           const { data, error } = await supabase.from("office_documents").insert({ ...row, revision: 1 }).select("revision").maybeSingle();
           if (error) {
             if (error.code !== "23505") throw error;
+            if (path) await supabase.storage.from("office-pdfs").remove([path]);
             const { data: latest, error: readError } = await supabase.from("office_documents").select("revision").eq("user_id", userId).eq("id", file.id).maybeSingle();
             if (readError) throw readError;
             revisions.current[file.id] = Number(latest?.revision || 0);
+            if (path) await supabase.storage.from("office-pdfs").remove([path]);
             const copy = { ...file, id: file.id + "-conflict-" + Date.now(), title: file.title + " (conflict copy)", updatedAt: Date.now() };
             onFilesChangeRef.current(previous => [...previous.filter(item => item.id !== copy.id), copy]);
             setConflicts(value => value + 1);
@@ -122,6 +128,7 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
           }
           revisions.current[file.id] = Number(data.revision);
         }
+        if (previousPdfPath && previousPdfPath !== path) await supabase.storage.from("office-pdfs").remove([previousPdfPath]);
         lastRemote.current[file.id] = file.updatedAt;
       } catch (error) {
         setMessage("Sync paused: " + (error instanceof Error ? error.message : "network error"));
@@ -202,8 +209,8 @@ export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted 
     let cancelled = false;
     (async () => {
       for (const id of deletedIds) {
-        const path = pdfPath(userId, id);
-        await supabase.storage.from("office-pdfs").remove([path]);
+        const { data: existing } = await supabase.from("office_documents").select("pdf_path").eq("user_id", userId).eq("id", id).maybeSingle();
+        if (existing?.pdf_path) await supabase.storage.from("office-pdfs").remove([existing.pdf_path]);
         const { error } = await supabase.from("office_documents").delete().eq("user_id", userId).eq("id", id);
         if (!cancelled && !error) onDeletedRef.current(id);
         else if (error) setMessage("Delete sync will retry: " + error.message);
