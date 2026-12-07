@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import type { OfficeFile } from "../app/page";
-import { Cloud, CloudCheck, LogIn, LogOut, RefreshCw, X } from "lucide-react";
+import { Cloud, LogIn, LogOut, RefreshCw, X } from "lucide-react";
 
 const supabase = createClient(
   "https://sovplenmmqoucovnhwmp.supabase.co",
@@ -48,7 +48,6 @@ export default function CloudSync({ files, onFilesChange }: {
         .select("id,document,updated_at").eq("user_id", session.user.id);
       if (error) { if (!cancelled) setMessage("Cloud load failed: " + error.message); return; }
       const remote = (data || []) as CloudRow[];
-      const remoteById = new Map(remote.map(row => [row.id, row.document]));
       const local = filesRef.current.filter(file => file.kind !== "pdf");
       const merged = new Map<string, OfficeFile>();
       for (const file of local) merged.set(file.id, file);
@@ -130,7 +129,7 @@ export default function CloudSync({ files, onFilesChange }: {
 
   return <>
     <button className="icon-btn" title="Cloud sync" onClick={() => setOpen(value => !value)} style={{display:"inline-flex",alignItems:"center",gap:6,width:"auto",padding:"0 10px"}}>
-      {connected ? <CloudCheck size={16}/> : <Cloud size={16}/>} <span style={{fontSize:12}}>Cloud</span>
+      {connected ? <Cloud size={16} color="#16a34a"/> : <Cloud size={16}/>} <span style={{fontSize:12}}>Cloud</span>
     </button>
     {open && <div style={{position:"fixed",zIndex:1000,top:68,right:20,width:"min(370px,calc(100vw - 32px))",background:"var(--panel,#fff)",color:"var(--text,#172033)",border:"1px solid var(--border,#dce2ea)",borderRadius:14,boxShadow:"0 16px 48px #14233b24",padding:18}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}}>
