@@ -28,6 +28,8 @@ jobs:
         run: npm install
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Build static app
         run: npm run build
         env:
