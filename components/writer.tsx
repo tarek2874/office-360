@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Bold, Italic, Underline, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Download, Printer, Undo, Redo, ImagePlus, Table2, FileDown } from "lucide-react";
+import { Bold, Italic, Underline, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Download, Printer, Undo, Redo, ImagePlus, Table2, FileDown } from "lucide-react";
 import type { OfficeFile } from "../app/page";
 export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChange:(p:Partial<OfficeFile>)=>void;onExport:()=>void}){
  const ref=useRef<HTMLDivElement>(null);const [tab,setTab]=useState("Home");
@@ -8,7 +8,7 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
  const cmd=(c:string,v?:string)=>{ref.current?.focus();document.execCommand(c,false,v);if(ref.current)onChange({content:ref.current.innerHTML});};
  const insertTable=()=>{const rows=Number(prompt("Number of rows","3")||3),cols=Number(prompt("Number of columns","3")||3);if(rows<1||cols<1||rows>20||cols>12)return;let html="<table><tbody>";for(let r=0;r<rows;r++){html+="<tr>";for(let c=0;c<cols;c++)html+="<td>&nbsp;</td>";html+="</tr>";}html+="</tbody></table><p></p>";cmd("insertHTML",html);};
  const insertImage=()=>{const url=prompt("Paste an image URL");if(url)cmd("insertImage",url);};
- const saveDocx=async()=>{const {Document,Packer,Paragraph,TextRun,HeadingLevel}=await import("docx");const plain=(ref.current?.innerText||"").split("\n");const doc=new Document({sections:[{children:plain.map((line,i)=>new Paragraph({text:line,heading:i===0?HeadingLevel.TITLE:undefined}))}]});const blob=await Packer.toBlob(doc);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=file.title+".docx";a.click();URL.revokeObjectURL(url);};
+ const saveDocx=async()=>{const {Document,Packer,Paragraph,HeadingLevel}=await import("docx");const plain=(ref.current?.innerText||"").split("\n");const doc=new Document({sections:[{children:plain.map((line,i)=>new Paragraph({text:line,heading:i===0?HeadingLevel.TITLE:undefined}))}]});const blob=await Packer.toBlob(doc);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=file.title+".docx";a.click();URL.revokeObjectURL(url);};
  const tabs=["Home","Insert","Layout","Review","View"];
  return <div className="editor-view"><div className="editor-header"><span className="app-file-icon writer"><b>W</b></span><input className="doc-title-input" value={file.title} onChange={e=>onChange({title:e.target.value})}/><span className="editor-save">Saved locally</span><button className="outline-button small" onClick={saveDocx}><FileDown size={15}/> DOCX</button><button className="outline-button small" onClick={onExport}><Download size={15}/> HTML</button></div>
  <div className="ribbon-tabs">{tabs.map(t=><button key={t} className={tab===t?"ribbon-tab active":"ribbon-tab"} onClick={()=>setTab(t)}>{t}</button>)}</div>
