@@ -17,8 +17,10 @@ const withoutPdf = (file: OfficeFile): OfficeFile => {
   return document as OfficeFile;
 };
 
-export default function CloudSync({ files, onFilesChange }: {
+export default function CloudSync({ files, onFilesChange, deletedIds, onDeleted }: {
   files: OfficeFile[];
+  deletedIds: string[];
+  onDeleted: (id: string) => void;
   onFilesChange: (files: OfficeFile[] | ((previous: OfficeFile[]) => OfficeFile[])) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -192,6 +194,22 @@ export default function CloudSync({ files, onFilesChange }: {
     window.addEventListener("online", onOnline);
     return () => { window.clearTimeout(timer); window.removeEventListener("online", onOnline); };
   }, [files, session?.user.id, upload]);
+
+  useEffect(() => {
+    const userId = session?.user.id;
+    if (!userId || !deletedIds.length) return;
+    let cancelled = false;
+    (async () => {
+      for (const id of deletedIds) {
+        const path = pdfPath(userId, id);
+        await supabase.storage.from("office-pdfs").remove([path]);
+        const { error } = await supabase.from("office_documents").delete().eq("user_id", userId).eq("id", id);
+        if (!cancelled && !error) onDeleted(id);
+        else if (error) setMessage("Delete sync will retry: " + error.message);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [deletedIds, session?.user.id, onDeleted]);
 
   async function authenticate(mode: "login" | "signup") {
     setBusy(true); setMessage("Connecting…");
