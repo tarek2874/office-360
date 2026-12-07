@@ -47,7 +47,8 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
    }
   });
   if(!children.length)children.push(new Paragraph({text:""}));
-  const pageDimensions=pageSize==="A4"?{width:11906,height:16838}:{width:12240,height:15840};const marginTwips=pageMargin==="Narrow"?720:pageMargin==="Wide"?1800:1440;\n  const doc=new Document({sections:[{properties:{page:{...pageDimensions,margin:{top:marginTwips,right:marginTwips,bottom:marginTwips,left:marginTwips}}},children}]});
+  const pageDimensions=pageSize==="A4"?{width:11906,height:16838}:{width:12240,height:15840};const marginTwips=pageMargin==="Narrow"?720:pageMargin==="Wide"?1800:1440;
+  const doc=new Document({sections:[{properties:{page:{...pageDimensions,margin:{top:marginTwips,right:marginTwips,bottom:marginTwips,left:marginTwips}}},children}]});
   const blob=await Packer.toBlob(doc);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=file.title+".docx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  const tabs=["Home","Insert","Layout","Review","View"];
