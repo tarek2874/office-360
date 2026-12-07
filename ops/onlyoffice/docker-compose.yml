@@ -7,7 +7,6 @@ services:
       JWT_ENABLED: "true"
       JWT_SECRET: ${JWT_SECRET:?Set a long random JWT_SECRET in .env}
       JWT_HEADER: Authorization
-      ALLOW_PRIVATE_IP_ADDRESS: "true"
     volumes:
       - onlyoffice_data:/var/www/onlyoffice/Data
       - onlyoffice_logs:/var/log/onlyoffice
