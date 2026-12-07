@@ -1,44 +1,45 @@
 # Office 360
 
-A free, cross-device office workspace. This repository starts with a responsive web/PWA foundation that can be used on Windows, iPad, and iPhone.
+A free, local-first office suite inspired by the workflow of desktop office apps. This is an independent product and does not use WPS branding, assets, or proprietary code.
 
-## Current milestone (0.1)
+## Current build (0.2)
 
-- Responsive workspace and file manager
-- Create and manage local documents
-- Rich-text editing basics (headings, bold, italic, lists, alignment)
-- Automatic browser-local saving
-- Import TXT, HTML, Markdown, and CSV as text documents
-- Export documents as HTML
-- Installable PWA manifest and basic service-worker shell caching
+- Workspace with tabs, recent files, search, rename, star and delete
+- Local-first IndexedDB file storage (works offline after the app shell is cached)
+- Writer: rich-text editing, headings, lists, tables, image URL insertion, HTML export and basic DOCX export
+- Spreadsheet: editable grid, basic SUM/AVERAGE/MIN/MAX/COUNT formulas, XLSX import/export
+- Presentations: slide list, add/remove/reorder, editable slide title/body, PPTX export
+- PDF: browser preview, merge PDFs, rotate pages, add footer stamp, optimize/re-save, print and download
+- Import TXT, Markdown, HTML, DOCX, XLSX, XLS, CSV, PPTX (preview placeholder) and PDF
+- Installable PWA shell for Windows, iPad and iPhone browsers
 
-## Important status
-
-This is an early foundation, not yet a complete WPS Office replacement. Spreadsheet editing, presentation editing, PDF tools, robust DOCX/XLSX/PPTX import/export, cloud synchronization, and native Windows/iOS packages remain future milestones. The current local save uses browser storage and is limited to this browser/device profile.
-
-## Run locally
+## Run
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+## Cloudflare Pages (Vercel alternative)
+
+This repository is configured for Next.js static export. In Cloudflare Pages, connect this GitHub repository and use:
+
+- Production branch: `main`
+- Framework preset: `Next.js (Static HTML Export)`
+- Build command: `npm run build`
+- Build output directory: `out`
+
+Cloud sync and server-backed collaboration are not included in this static build. Files currently stay in the local browser's IndexedDB. Full Office-format fidelity, advanced formulas, PowerPoint animations, OCR, PDF page rearrangement and native desktop/mobile packages remain future milestones.
 
 ## Roadmap
 
-1. Harden local storage with IndexedDB and file recovery
-2. Writer: DOCX import/export, page layout, tables, images, headers and footers
-3. Spreadsheet: workbook grid, formulas, charts, XLSX import/export
-4. Presentation: slide editor, themes, transitions, PPTX import/export
-5. PDF: viewer, annotation, merge/split, export
-6. Sync: account system, encrypted transport, conflict handling and cloud backup
-7. Native packaging: Tauri for Windows and React Native/iOS integration
+1. Improve Writer DOCX fidelity and page layout
+2. Spreadsheet formula engine, charts, multiple sheets and XLSX styling
+3. Presentation themes, images, shapes and slide notes
+4. PDF page thumbnails, page extraction/reorder, annotation and form filling
+5. Optional account/cloud sync with conflict-safe synchronization
+6. Windows installer and native iOS/iPadOS distribution
 
-## Architecture principles
+## Privacy and compatibility
 
-- Local-first: never require an internet connection to edit a local document
-- Autosave before sync
-- Conflict detection instead of silent overwrite
-- Shared TypeScript domain logic across platforms
-- No paid feature gate; keep the product free
+This project is not affiliated with Kingsoft/WPS. File processing runs in the browser where possible. Avoid uploading confidential files to third-party services; the current application does not send documents to a cloud backend.
