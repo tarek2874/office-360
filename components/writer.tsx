@@ -11,19 +11,20 @@ export default function Writer({file,onChange,onExport}:{file:OfficeFile;onChang
  const saveDocx=async()=>{
   const {Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType}=await import("docx");
   const root=new DOMParser().parseFromString(ref.current?.innerHTML||"","text/html").body;
-  const runs=(node:Node,style:{bold?:boolean;italic?:boolean;underline?:boolean}={}):InstanceType<typeof TextRun>[]=>{
+  const runs=(node:Node,style:{bold?:boolean;italic?:boolean;underline?:{type:"single"}}={}):InstanceType<typeof TextRun>[]=>{
    if(node.nodeType===Node.TEXT_NODE)return node.textContent?[new TextRun({text:node.textContent,...style})]:[];
    if(!(node instanceof HTMLElement))return [];
-   const next={bold:style.bold||node.tagName==="B"||node.tagName==="STRONG",italic:style.italic||node.tagName==="I"||node.tagName==="EM",underline:style.underline||node.tagName==="U"};
-   if(node.tagName==="BR")return [new TextRun({text:"",breakLine:true})];
+   const next={bold:style.bold||node.tagName==="B"||node.tagName==="STRONG",italic:style.italic||node.tagName==="I"||node.tagName==="EM",underline:style.underline||(node.tagName==="U"?{type:"single"}:undefined)};
+   if(node.tagName==="BR")return [new TextRun({text:"\n"})];
    return Array.from(node.childNodes).flatMap(child=>runs(child,next));
   };
   const children:InstanceType<typeof Paragraph>[]=[];
   Array.from(root.children).forEach((el)=>{
-   const tag=el.tagName.toLowerCase();
+   const htmlEl=el as HTMLElement;
+   const tag=htmlEl.tagName.toLowerCase();
    const heading=tag==="h1"?HeadingLevel.HEADING_1:tag==="h2"?HeadingLevel.HEADING_2:tag==="h3"?HeadingLevel.HEADING_3:undefined;
-   const alignment=el.style.textAlign==="center"?AlignmentType.CENTER:el.style.textAlign==="right"?AlignmentType.RIGHT:el.style.textAlign==="justify"?AlignmentType.JUSTIFIED:AlignmentType.LEFT;
-   children.push(new Paragraph({children:runs(el),heading,alignment,bullet:tag==="li"?{indent:360}:undefined,spacing:{after:160}}));
+   const alignment=htmlEl.style.textAlign==="center"?AlignmentType.CENTER:el.style.textAlign==="right"?AlignmentType.RIGHT:el.style.textAlign==="justify"?AlignmentType.JUSTIFIED:AlignmentType.LEFT;
+   children.push(new Paragraph({children:runs(el),heading,alignment,bullet:tag==="li"?{level:0}:undefined,spacing:{after:160}}));
   });
   if(!children.length)children.push(new Paragraph({text:""}));
   const doc=new Document({sections:[{properties:{page:{margin:{top:1000,right:1100,bottom:1000,left:1100}}},children}]});
